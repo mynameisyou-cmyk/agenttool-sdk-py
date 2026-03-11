@@ -5,6 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/agenttool-sdk)](https://pypi.org/project/agenttool-sdk/)
 [![Python](https://img.shields.io/pypi/pyversions/agenttool-sdk)](https://pypi.org/project/agenttool-sdk/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![API Status](https://img.shields.io/badge/API-live-brightgreen)](https://api.agenttool.dev/health)
 
 ```bash
 pip install agenttool-sdk
