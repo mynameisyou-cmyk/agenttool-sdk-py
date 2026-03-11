@@ -10,6 +10,7 @@ import httpx
 from .exceptions import AgentToolError
 from .memory import MemoryClient
 from .tools import ToolsClient
+from .traces import TracesClient
 
 
 class AgentTool:
@@ -56,6 +57,7 @@ class AgentTool:
         self._base_url = base_url.rstrip("/")
         self._memory: Optional[MemoryClient] = None
         self._tools: Optional[ToolsClient] = None
+        self._traces: Optional[TracesClient] = None
 
     @property
     def memory(self) -> MemoryClient:
@@ -70,6 +72,13 @@ class AgentTool:
         if self._tools is None:
             self._tools = ToolsClient(self._http, self._base_url)
         return self._tools
+
+    @property
+    def traces(self) -> TracesClient:
+        """Access the Traces (reasoning provenance) API."""
+        if self._traces is None:
+            self._traces = TracesClient(self._http, self._base_url)
+        return self._traces
 
     def close(self) -> None:
         """Close the underlying HTTP connection."""
