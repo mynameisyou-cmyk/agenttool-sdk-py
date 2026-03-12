@@ -156,26 +156,40 @@ class TracesClient:
         Returns:
             The created Trace object.
         """
-        body: Dict[str, Any] = {
+        # API expects nested decision + reasoning objects
+        decision: Dict[str, Any] = {
+            "type": decision_type,
+            "summary": decision_summary or conclusion[:120],
+        }
+        if output_ref is not None:
+            decision["output_ref"] = output_ref
+
+        reasoning: Dict[str, Any] = {
             "observations": observations,
             "conclusion": conclusion,
-            "decision_type": decision_type,
-            "decision_summary": decision_summary or conclusion[:120],
         }
+        if hypothesis is not None:
+            reasoning["hypothesis"] = hypothesis
+        if confidence is not None:
+            reasoning["confidence"] = confidence
+        if alternatives is not None:
+            reasoning["alternatives_considered"] = [{"option": a} for a in alternatives]
+        if key_facts is not None:
+            reasoning["signals"] = key_facts
+
+        body: Dict[str, Any] = {"decision": decision, "reasoning": reasoning}
         for k, v in [
             ("agent_id", agent_id),
             ("session_id", session_id),
-            ("output_ref", output_ref),
-            ("hypothesis", hypothesis),
-            ("confidence", confidence),
-            ("alternatives", alternatives),
             ("tags", tags),
             ("parent_trace_id", parent_trace_id),
-            ("files_read", files_read),
-            ("key_facts", key_facts),
         ]:
             if v is not None:
                 body[k] = v
+        if files_read is not None:
+            body["context"] = {"files_read": files_read}
+            if key_facts is not None:
+                body["context"]["key_facts"] = key_facts
 
         resp = self._http.post(self._url("/v1/traces"), json=body)
         if resp.is_error:
