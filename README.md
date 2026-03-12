@@ -1,6 +1,6 @@
 # agenttool-sdk · Python
 
-> Persistent memory, verified actions, and tool access for AI agents — one API key.
+> Persistent memory, reasoning traces, fact verification, tool access, and agent-to-agent payments — one API key.
 
 [![PyPI](https://img.shields.io/pypi/v/agenttool-sdk)](https://pypi.org/project/agenttool-sdk/)
 [![Python](https://img.shields.io/pypi/pyversions/agenttool-sdk)](https://pypi.org/project/agenttool-sdk/)
@@ -18,11 +18,12 @@ AgentTool gives AI agents the infrastructure they need to operate reliably:
 | Service | What it does |
 |---------|-------------|
 | **agent-memory** | Persistent semantic memory — store facts, retrieve by similarity |
-| **agent-tools** | Web search, page scraping, code execution |
-| **agent-verify** | SHA-256 proof-of-work attestations with timestamps |
-| **agent-economy** | Wallets, credits, agent-to-agent billing |
+| **agent-tools** | Web search, page scraping, sandboxed code execution |
+| **agent-verify** | Fact-check claims with AI-powered evidence gathering |
+| **agent-economy** | Wallets, spending policies, escrow, agent-to-agent payments |
+| **agent-trace** | Reasoning provenance — log and search decision traces |
 
-All four services, one API key, one SDK.
+All five services, one API key, one SDK.
 
 ## Quick start (60 seconds)
 
@@ -57,21 +58,22 @@ for r in results:
 ### Memory
 
 ```python
-from agenttool import AgentTool
-
 at = AgentTool(api_key="at_...")  # or use AT_API_KEY env var
 
 # Store
 mem = at.memory.store("User is based in London, timezone Europe/London")
 
-# Search (semantic)
-results = at.memory.search("where is the user?")
+# Semantic search
+results = at.memory.search("where is the user?", limit=5)
+for r in results:
+    print(f"{r.score:.2f}  {r.content}")
 
 # Retrieve by ID
-mem = at.memory.get(memory_id="mem_...")
+mem = at.memory.get(memory_id="mem_abc123")
 
-# Delete
-at.memory.delete(memory_id="mem_...")
+# Usage stats
+stats = at.memory.usage()
+print(stats.memories_stored, stats.searches_performed)
 ```
 
 ### Tools
@@ -80,49 +82,105 @@ at.memory.delete(memory_id="mem_...")
 # Web search
 results = at.tools.search("latest papers on RAG", num_results=5)
 for r in results:
-    print(r.title, r.url)
+    print(r.title, r.url, r.snippet)
 
 # Scrape a page
 page = at.tools.scrape("https://example.com")
-print(page.text)
+print(page.content)   # HTML/text content
+print(page.status_code)
 
-# Execute code
-output = at.tools.execute("import math; print(math.pi)")
-print(output.stdout)
+# Execute code (sandboxed — Python, JavaScript, Bash)
+result = at.tools.execute("import math; print(math.pi)", language="python")
+print(result.output)      # stdout
+print(result.error)       # stderr
+print(result.exit_code)   # 0 = success
 ```
 
 ### Verify
 
 ```python
-# Create an attestation
-proof = at.verify.create(
-    action="task_completed",
-    agent_id="my-agent",
-    payload={"task": "data_analysis", "rows_processed": 1500}
-)
-print(proof.attestation_id, proof.hash)
+# Fact-check a claim with AI-powered evidence gathering
+result = at.verify.check("The Eiffel Tower is 330 metres tall.")
+print(result.verdict)      # "verified" | "false" | "disputed" | "unverifiable"
+print(result.confidence)   # 0.0 – 1.0
+print(result.caveats)      # list of nuances
 
-# Verify an attestation
-result = at.verify.check(attestation_id="att_...")
-print(result.valid)  # True
+# With domain hint for better evidence
+result = at.verify.check(
+    "Bitcoin was created in 2009.",
+    domain="finance",           # "finance" | "science" | "medical" | "legal" | "general"
+    context="On the Bitcoin whitepaper date"
+)
+print(result.is_verified)  # True / False
+
+# Batch verify (up to 10 claims in parallel)
+results = at.verify.batch([
+    {"claim": "Water boils at 100°C at sea level."},
+    {"claim": "The moon is made of cheese.", "domain": "science"},
+])
+for r in results:
+    print(r.verdict, r.confidence)
 ```
 
-### Economy
+### Economy (wallets & escrows)
 
 ```python
-# Create a wallet
-wallet = at.economy.create_wallet(name="agent-wallet")
+# Create a wallet for an agent
+wallet = at.economy.create_wallet("agent-wallet", agent_id="agent-42")
 
-# Check balance
-balance = at.economy.get_balance(wallet_id=wallet.id)
+# Fund it from your project's credit balance
+at.economy.fund_wallet(wallet.id, amount=500, description="Weekly budget")
 
-# Transfer credits to another agent
-at.economy.transfer(
-    from_wallet=wallet.id,
-    to_wallet="wlt_...",
+# Spend credits (subject to spending policy)
+at.economy.spend(
+    wallet.id,
     amount=10,
-    memo="payment for search service"
+    counterparty="wal_target_id",
+    description="Payment for research task"
 )
+
+# Set a spending policy (keep agents within bounds)
+at.economy.set_policy(wallet.id,
+    max_per_transaction=50,
+    max_per_hour=200,
+    max_per_day=1000,
+)
+
+# Escrow: lock credits until work is done
+escrow = at.economy.create_escrow(
+    creator_wallet_id=wallet.id,
+    amount=100,
+    description="Summarise 50 research papers",
+    deadline="2026-03-14T12:00:00Z",
+)
+# Worker accepts:
+at.economy.accept_escrow(escrow.id, worker_wallet_id="wal_worker")
+# Release on completion:
+at.economy.release_escrow(escrow.id)
+```
+
+### Traces (reasoning provenance)
+
+```python
+# Store a reasoning trace
+trace = at.traces.store(
+    step="web_search",
+    input={"query": "climate change solutions"},
+    output={"results": ["..."]}
+)
+print(trace.id)
+
+# Retrieve by ID
+trace = at.traces.get(trace.id)
+
+# Semantic search across traces
+results = at.traces.search("decisions about climate data", limit=5)
+
+# Get a chain of reasoning steps
+chain = at.traces.chain(parent_trace_id="trace_...")
+
+# Delete
+at.traces.delete(trace.id)
 ```
 
 ## Integration example — LangChain
@@ -137,16 +195,22 @@ at = AgentTool()
 def remember(content: str) -> str:
     """Store a memory for later retrieval."""
     mem = at.memory.store(content, agent_id="langchain-agent")
-    return f"Stored memory: {mem.id}"
+    return f"Stored memory {mem.id}"
 
 @tool
 def recall(query: str) -> str:
     """Search past memories by semantic similarity."""
     results = at.memory.search(query, limit=3)
     return "\n".join(r.content for r in results)
+
+@tool
+def fact_check(claim: str) -> str:
+    """Verify whether a factual claim is true."""
+    result = at.verify.check(claim)
+    return f"{result.verdict} (confidence: {result.confidence:.0%})"
 ```
 
-## Integration example — any agent loop
+## Integration example — agent loop with memory
 
 ```python
 from agenttool import AgentTool
@@ -162,7 +226,7 @@ def agent_loop(user_message: str) -> str:
     response = your_llm(f"Context:\n{context}\n\nUser: {user_message}")
 
     # Store the exchange
-    at.memory.store(f"User said: {user_message}\nAgent replied: {response}")
+    at.memory.store(f"User: {user_message}\nAgent: {response}")
 
     return response
 ```
@@ -174,6 +238,7 @@ def agent_loop(user_message: str) -> str:
 | Memory ops/day | 100 | 10,000 | 100,000 |
 | Tool calls/day | 10 | 500 | 5,000 |
 | Verifications/day | 5 | 100 | 1,000 |
+| Traces/day | 100 | 10,000 | 100,000 |
 
 [Upgrade at app.agenttool.dev/billing](https://app.agenttool.dev/billing)
 
@@ -185,7 +250,7 @@ from agenttool import AgentTool
 at = AgentTool(
     api_key="at_...",          # default: AT_API_KEY env var
     base_url="https://api.agenttool.dev",  # default
-    timeout=30,                # seconds
+    timeout=30.0,              # seconds
 )
 ```
 
@@ -195,7 +260,7 @@ at = AgentTool(
 - 📖 [docs.agenttool.dev](https://docs.agenttool.dev)
 - 🎛️ [app.agenttool.dev](https://app.agenttool.dev) — dashboard + API key
 - 📦 [PyPI](https://pypi.org/project/agenttool-sdk/)
-- 🟦 [TypeScript SDK](https://github.com/cambridgetcg/agenttool-sdk-ts)
+- 🟦 [TypeScript SDK](https://github.com/mynameisyou-cmyk/agenttool-sdk-ts)
 
 ## License
 
