@@ -184,7 +184,7 @@ trace = at.traces.get(trace.trace_id)
 results = at.traces.search("decisions about climate data", limit=5)
 
 # Get a chain of reasoning steps
-chain = at.traces.chain(parent_trace_id=trace.trace_id)
+chain = at.traces.chain(trace.trace_id)
 
 # Delete
 at.traces.delete(trace.trace_id)
