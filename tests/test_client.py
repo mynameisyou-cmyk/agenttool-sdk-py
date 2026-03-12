@@ -230,6 +230,45 @@ class TestTools:
             body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
             assert body["language"] == "javascript"
 
+    def test_parse_document_by_url(self, at: AgentTool) -> None:
+        mock_resp = _mock_response(200, {
+            "title": "Example Domain",
+            "content": "This domain is for use in illustrative examples.",
+            "word_count": 8,
+            "content_type": "text/html",
+            "metadata": {"byline": None},
+            "duration_ms": 320,
+        })
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            from agenttool.models import DocumentResult
+            result = at.tools.parse_document(url="https://example.com")
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/document/document" in call_url
+            body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+            assert body["url"] == "https://example.com"
+            assert isinstance(result, DocumentResult)
+            assert result.title == "Example Domain"
+            assert result.word_count == 8
+
+    def test_parse_document_by_base64(self, at: AgentTool) -> None:
+        import base64
+        html = base64.b64encode(b"<h1>Hello</h1>").decode()
+        mock_resp = _mock_response(200, {
+            "title": "Hello", "content": "Hello", "word_count": 1,
+            "content_type": "text/html", "metadata": {}, "duration_ms": 10,
+        })
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            result = at.tools.parse_document(base64=html, content_type="text/html")
+            body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+            assert body["base64"] == html
+            assert body["content_type"] == "text/html"
+            assert result.content == "Hello"
+
+    def test_parse_document_requires_url_or_base64(self, at: AgentTool) -> None:
+        with pytest.raises(AgentToolError) as exc_info:
+            at.tools.parse_document()
+        assert "url or base64" in exc_info.value.message
+
     def test_error_raises(self, at: AgentTool) -> None:
         mock_resp = _mock_response(500, {"detail": "Internal error"}, "Internal error")
         with patch.object(at._http, "post", return_value=mock_resp):
