@@ -187,6 +187,8 @@ class TestTools:
             assert len(results) == 1
             assert isinstance(results[0], SearchResult)
             assert results[0].title == "AI News"
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/search/search" in call_url, f"Wrong search URL: {call_url}"
             body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
             assert body["num_results"] == 3
 
@@ -196,8 +198,10 @@ class TestTools:
             "content": "<h1>Hello</h1>",
             "status_code": 200,
         })
-        with patch.object(at._http, "post", return_value=mock_resp):
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
             result = at.tools.scrape("https://example.com")
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/scrape/scrape" in call_url, f"Wrong scrape URL: {call_url}"
             assert result.url == "https://example.com"
             assert "<h1>" in result.content
 
@@ -249,3 +253,144 @@ class TestAgentToolError:
         err = AgentToolError("oops")
         assert err.hint is None
         assert str(err) == "oops"
+
+
+# ---------------------------------------------------------------------------
+# VerifyClient
+# ---------------------------------------------------------------------------
+
+class TestVerifyClient:
+    @pytest.fixture()
+    def at(self) -> AgentTool:
+        return AgentTool(api_key="test_key_verify")
+
+    def test_check_verified(self, at: AgentTool) -> None:
+        payload = {
+            "claim": "The Earth orbits the Sun.",
+            "verdict": "verified",
+            "confidence": 0.97,
+            "evidence": {"supporting": [], "contradicting": [], "neutral": []},
+            "sources": [],
+            "caveats": [],
+            "processingMs": 1200,
+        }
+        mock_resp = _mock_response(200, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            result = at.verify.check("The Earth orbits the Sun.")
+            assert result.verdict == "verified"
+            assert result.confidence == 0.97
+            assert result.is_verified is True
+            assert result.is_false is False
+            # Correct URL
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/verify" in call_url
+            assert "batch" not in call_url
+
+    def test_check_with_domain_and_context(self, at: AgentTool) -> None:
+        mock_resp = _mock_response(200, {
+            "claim": "Water boils at 100°C", "verdict": "verified", "confidence": 0.99,
+            "evidence": {}, "sources": [], "caveats": [], "processingMs": 800,
+        })
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            at.verify.check("Water boils at 100°C", domain="science", context="At sea level")
+            body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+            assert body["domain"] == "science"
+            assert body["context"] == "At sea level"
+
+    def test_batch_verify(self, at: AgentTool) -> None:
+        payload = [
+            {"claim": "C1", "verdict": "verified", "confidence": 0.9, "evidence": {}, "sources": [], "caveats": [], "processingMs": 500},
+            {"claim": "C2", "verdict": "false", "confidence": 0.85, "evidence": {}, "sources": [], "caveats": [], "processingMs": 600},
+        ]
+        mock_resp = _mock_response(200, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            results = at.verify.batch([{"claim": "C1"}, {"claim": "C2"}])
+            assert len(results) == 2
+            assert results[0].is_verified is True
+            assert results[1].is_false is True
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/verify/batch" in call_url
+
+    def test_batch_empty_raises(self, at: AgentTool) -> None:
+        with pytest.raises(AgentToolError):
+            at.verify.batch([])
+
+    def test_batch_too_many_raises(self, at: AgentTool) -> None:
+        with pytest.raises(AgentToolError):
+            at.verify.batch([{"claim": f"claim {i}"} for i in range(11)])
+
+    def test_api_error_raises(self, at: AgentTool) -> None:
+        mock_resp = _mock_response(422, {"detail": "Invalid domain value"})
+        with patch.object(at._http, "post", return_value=mock_resp):
+            with pytest.raises(AgentToolError) as exc_info:
+                at.verify.check("something", domain="invalid_domain")
+            assert "422" in exc_info.value.message
+
+
+# ---------------------------------------------------------------------------
+# EconomyClient
+# ---------------------------------------------------------------------------
+
+class TestEconomyClient:
+    @pytest.fixture()
+    def at(self) -> AgentTool:
+        return AgentTool(api_key="test_key_economy")
+
+    def test_create_wallet(self, at: AgentTool) -> None:
+        payload = {"success": True, "data": {"id": "wal_abc", "name": "test-wallet", "balance": 0, "currency": "GBP", "frozen": False}}
+        mock_resp = _mock_response(201, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            wallet = at.economy.create_wallet("test-wallet", agent_id="agent-1")
+            assert wallet.id == "wal_abc"
+            assert wallet.balance == 0
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/wallets" in call_url
+            body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+            assert body["name"] == "test-wallet"
+            assert body["agentId"] == "agent-1"
+
+    def test_fund_wallet(self, at: AgentTool) -> None:
+        payload = {"success": True, "data": {"id": "tx_123", "type": "fund", "amount": 500, "balance_after": 500}}
+        mock_resp = _mock_response(201, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            result = at.economy.fund_wallet("wal_abc", amount=500)
+            assert result["data"]["amount"] == 500
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/wallets/wal_abc/fund" in call_url
+
+    def test_spend(self, at: AgentTool) -> None:
+        payload = {"success": True, "data": {"id": "tx_456", "type": "spend", "amount": -10}}
+        mock_resp = _mock_response(200, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            at.economy.spend("wal_abc", amount=10, counterparty="wal_xyz", description="Task fee")
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/wallets/wal_abc/spend" in call_url
+            body = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+            assert body["amount"] == 10
+            assert body["counterparty"] == "wal_xyz"
+
+    def test_create_escrow(self, at: AgentTool) -> None:
+        payload = {"success": True, "data": {"id": "esc_abc", "status": "pending", "amount": 100, "description": "Research task", "creator_wallet_id": "wal_abc"}}
+        mock_resp = _mock_response(201, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            escrow = at.economy.create_escrow(creator_wallet_id="wal_abc", amount=100, description="Research task")
+            assert escrow.id == "esc_abc"
+            assert escrow.status == "pending"
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/escrows" in call_url
+
+    def test_release_escrow(self, at: AgentTool) -> None:
+        payload = {"success": True, "data": {"id": "esc_abc", "status": "released", "amount": 100, "description": "done", "creator_wallet_id": "wal_abc"}}
+        mock_resp = _mock_response(200, payload)
+        with patch.object(at._http, "post", return_value=mock_resp) as mock_post:
+            escrow = at.economy.release_escrow("esc_abc")
+            assert escrow.status == "released"
+            call_url = mock_post.call_args[0][0] if mock_post.call_args[0] else mock_post.call_args.args[0]
+            assert "/v1/escrows/esc_abc/release" in call_url
+
+    def test_insufficient_credits_raises(self, at: AgentTool) -> None:
+        mock_resp = _mock_response(402, {"detail": "Insufficient credits"})
+        with patch.object(at._http, "post", return_value=mock_resp):
+            with pytest.raises(AgentToolError) as exc_info:
+                at.economy.spend("wal_abc", amount=9999, counterparty="wal_xyz", description="Too much")
+            assert "402" in exc_info.value.message

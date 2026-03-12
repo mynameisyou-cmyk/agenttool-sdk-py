@@ -119,6 +119,30 @@ class MemoryClient:
         self._check(resp)
         return UsageStats.from_dict(resp.json())
 
+    def delete(self, memory_id: str) -> None:
+        """Delete a memory by ID.
+
+        Args:
+            memory_id: The UUID of the memory to delete.
+
+        Raises:
+            :class:`AgentToolError`: If the memory is not found or the request fails.
+        """
+        resp = self._http.delete(self._url(f"/v1/memories/{memory_id}"))
+        self._check(resp)
+
+    def delete_by_key(self, key: str) -> None:
+        """Delete all memories with a given key.
+
+        Args:
+            key: The key shared by the memories to delete.
+
+        Raises:
+            :class:`AgentToolError`: On API errors.
+        """
+        resp = self._http.delete(self._url("/v1/memories"), params={"key": key})
+        self._check(resp)
+
     @staticmethod
     def _check(resp: httpx.Response) -> None:
         if resp.status_code >= 400:

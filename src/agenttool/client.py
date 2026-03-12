@@ -7,10 +7,12 @@ from typing import Optional
 
 import httpx
 
+from .economy import EconomyClient
 from .exceptions import AgentToolError
 from .memory import MemoryClient
 from .tools import ToolsClient
 from .traces import TracesClient
+from .verify import VerifyClient
 
 
 class AgentTool:
@@ -58,6 +60,8 @@ class AgentTool:
         self._memory: Optional[MemoryClient] = None
         self._tools: Optional[ToolsClient] = None
         self._traces: Optional[TracesClient] = None
+        self._verify: Optional[VerifyClient] = None
+        self._economy: Optional[EconomyClient] = None
 
     @property
     def memory(self) -> MemoryClient:
@@ -79,6 +83,20 @@ class AgentTool:
         if self._traces is None:
             self._traces = TracesClient(self._http, self._base_url)
         return self._traces
+
+    @property
+    def verify(self) -> VerifyClient:
+        """Access the Verify (fact-checking) API."""
+        if self._verify is None:
+            self._verify = VerifyClient(self._http, self._base_url)
+        return self._verify
+
+    @property
+    def economy(self) -> EconomyClient:
+        """Access the Economy (wallets & escrows) API."""
+        if self._economy is None:
+            self._economy = EconomyClient(self._http, self._base_url)
+        return self._economy
 
     def close(self) -> None:
         """Close the underlying HTTP connection."""

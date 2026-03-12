@@ -87,6 +87,29 @@ class ExecuteResult:
 
 
 @dataclass
+class DocumentResult:
+    """Result of document parsing."""
+
+    title: str
+    content: str
+    word_count: int
+    content_type: str
+    metadata: Dict[str, Any]
+    duration_ms: int = 0
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "DocumentResult":
+        return cls(
+            title=data.get("title", ""),
+            content=data.get("content", ""),
+            word_count=data.get("word_count", 0),
+            content_type=data.get("content_type", ""),
+            metadata=data.get("metadata", {}),
+            duration_ms=data.get("duration_ms", 0),
+        )
+
+
+@dataclass
 class UsageStats:
     """API usage statistics."""
 

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import httpx
 
 from .exceptions import AgentToolError
-from .models import ExecuteResult, ScrapeResult, SearchResult
+from .models import DocumentResult, ExecuteResult, ScrapeResult, SearchResult
 
 
 class ToolsClient:
@@ -39,7 +39,7 @@ class ToolsClient:
             List of SearchResult objects.
         """
         body: Dict[str, Any] = {"query": query, "num_results": num_results}
-        resp = self._http.post(self._url("/v1/search"), json=body)
+        resp = self._http.post(self._url("/v1/search/search"), json=body)
         self._check(resp)
         data = resp.json()
         results = data if isinstance(data, list) else data.get("results", [])
@@ -55,7 +55,7 @@ class ToolsClient:
             ScrapeResult with the page content.
         """
         body: Dict[str, Any] = {"url": url}
-        resp = self._http.post(self._url("/v1/scrape"), json=body)
+        resp = self._http.post(self._url("/v1/scrape/scrape"), json=body)
         self._check(resp)
         return ScrapeResult.from_dict(resp.json())
 
@@ -73,6 +73,49 @@ class ToolsClient:
         resp = self._http.post(self._url("/v1/execute"), json=body)
         self._check(resp)
         return ExecuteResult.from_dict(resp.json())
+
+    def parse_document(
+        self,
+        *,
+        url: Optional[str] = None,
+        base64: Optional[str] = None,
+        content_type: Optional[str] = None,
+    ) -> DocumentResult:
+        """Parse a document and extract readable text.
+
+        Supports HTML (via Mozilla Readability) and plain text.
+        Pass either ``url`` (fetched server-side) or ``base64`` encoded content.
+
+        Args:
+            url: URL to fetch and parse. Follows redirects.
+            base64: Base64-encoded document content.
+            content_type: MIME type hint (e.g. ``text/html``, ``text/plain``).
+                Auto-detected from URL response headers when omitted.
+
+        Returns:
+            :class:`DocumentResult` with title, content, word_count, metadata.
+
+        Example::
+
+            doc = at.tools.parse_document(url="https://example.com/paper.html")
+            print(doc.title, doc.word_count)
+        """
+        if not url and not base64:
+            raise AgentToolError(
+                "parse_document requires either url or base64.",
+                hint="Pass url='...' or base64='...', content_type='text/html'",
+            )
+        body: Dict[str, Any] = {}
+        if url:
+            body["url"] = url
+        if base64:
+            body["base64"] = base64
+        if content_type:
+            body["content_type"] = content_type
+
+        resp = self._http.post(self._url("/v1/document/document"), json=body)
+        self._check(resp)
+        return DocumentResult.from_dict(resp.json())
 
     @staticmethod
     def _check(resp: httpx.Response) -> None:
