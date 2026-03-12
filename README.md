@@ -164,23 +164,30 @@ at.economy.release_escrow(escrow.id)
 ```python
 # Store a reasoning trace
 trace = at.traces.store(
-    step="web_search",
-    input={"query": "climate change solutions"},
-    output={"results": ["..."]}
+    observations=[
+        "User asked about climate solutions",
+        "Searched web: found 3 relevant papers",
+        "Papers focus on renewable energy + carbon capture",
+    ],
+    conclusion="Renewable energy is the most actionable near-term solution",
+    decision_type="decision",       # decision | tool_call | plan | verification | other
+    confidence=0.87,
+    tags=["climate", "research"],
+    agent_id="research-agent",
 )
-print(trace.id)
+print(trace.trace_id)  # "tr_a1b2c3d4e5f6"
 
-# Retrieve by ID
-trace = at.traces.get(trace.id)
+# Retrieve by trace_id
+trace = at.traces.get(trace.trace_id)
 
 # Semantic search across traces
 results = at.traces.search("decisions about climate data", limit=5)
 
 # Get a chain of reasoning steps
-chain = at.traces.chain(parent_trace_id="trace_...")
+chain = at.traces.chain(parent_trace_id=trace.trace_id)
 
 # Delete
-at.traces.delete(trace.id)
+at.traces.delete(trace.trace_id)
 ```
 
 ## Integration example — LangChain
