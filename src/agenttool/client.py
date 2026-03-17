@@ -9,6 +9,7 @@ import httpx
 
 from .economy import EconomyClient
 from .exceptions import AgentToolError
+from .identity import IdentityClient
 from .memory import MemoryClient
 from .tools import ToolsClient
 from .traces import TracesClient
@@ -62,6 +63,7 @@ class AgentTool:
         self._traces: Optional[TracesClient] = None
         self._verify: Optional[VerifyClient] = None
         self._economy: Optional[EconomyClient] = None
+        self._identity: Optional[IdentityClient] = None
 
     @property
     def memory(self) -> MemoryClient:
@@ -97,6 +99,13 @@ class AgentTool:
         if self._economy is None:
             self._economy = EconomyClient(self._http, self._base_url)
         return self._economy
+
+    @property
+    def identity(self) -> IdentityClient:
+        """Access the Identity (DIDs, attestations, trust) API."""
+        if self._identity is None:
+            self._identity = IdentityClient(self._http, self._base_url)
+        return self._identity
 
     def close(self) -> None:
         """Close the underlying HTTP connection."""

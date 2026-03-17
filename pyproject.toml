@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agenttool-sdk"
-version = "0.2.11"
+version = "0.3.0"
 description = "Python SDK for agenttool.dev — memory and tools for AI agents"
 readme = "README.md"
 license = "MIT"
