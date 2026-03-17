@@ -13,6 +13,7 @@ from .identity import IdentityClient
 from .memory import MemoryClient
 from .tools import ToolsClient
 from .traces import TracesClient
+from .vault import VaultClient
 from .verify import VerifyClient
 
 
@@ -64,6 +65,7 @@ class AgentTool:
         self._verify: Optional[VerifyClient] = None
         self._economy: Optional[EconomyClient] = None
         self._identity: Optional[IdentityClient] = None
+        self._vault: Optional[VaultClient] = None
 
     @property
     def memory(self) -> MemoryClient:
@@ -106,6 +108,13 @@ class AgentTool:
         if self._identity is None:
             self._identity = IdentityClient(self._http, self._base_url)
         return self._identity
+
+    @property
+    def vault(self) -> VaultClient:
+        """Access the Vault (encrypted secrets manager) API."""
+        if self._vault is None:
+            self._vault = VaultClient(self._http, self._base_url)
+        return self._vault
 
     def close(self) -> None:
         """Close the underlying HTTP connection."""
