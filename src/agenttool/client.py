@@ -7,6 +7,7 @@ from typing import Optional
 
 import httpx
 
+from .bootstrap import BootstrapClient
 from .economy import EconomyClient
 from .exceptions import AgentToolError
 from .identity import IdentityClient
@@ -66,6 +67,7 @@ class AgentTool:
         self._economy: Optional[EconomyClient] = None
         self._identity: Optional[IdentityClient] = None
         self._vault: Optional[VaultClient] = None
+        self._bootstrap: Optional[BootstrapClient] = None
 
     @property
     def memory(self) -> MemoryClient:
@@ -115,6 +117,13 @@ class AgentTool:
         if self._vault is None:
             self._vault = VaultClient(self._http, self._base_url)
         return self._vault
+
+    @property
+    def bootstrap(self) -> BootstrapClient:
+        """Bootstrap a new agent — identity, wallet, memory namespace in one call."""
+        if self._bootstrap is None:
+            self._bootstrap = BootstrapClient(self._http, self._base_url)
+        return self._bootstrap
 
     def close(self) -> None:
         """Close the underlying HTTP connection."""

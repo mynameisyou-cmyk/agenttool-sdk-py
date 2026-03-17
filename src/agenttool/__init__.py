@@ -1,5 +1,6 @@
-"""AgentTool SDK — memory, tools, verify, economy, traces, identity, and vault for AI agents."""
+"""AgentTool SDK — memory, tools, verify, economy, traces, identity, vault, and bootstrap for AI agents."""
 
+from .bootstrap import BootstrapClient
 from .client import AgentTool
 from .economy import EconomyClient, Escrow, Wallet
 from .exceptions import AgentToolError
@@ -12,6 +13,7 @@ from .verify import VerifyClient, VerifyResult
 __all__ = [
     "AgentTool",
     "AgentToolError",
+    "BootstrapClient",
     "ExecuteResult",
     "IdentityClient",
     "Memory",
@@ -24,4 +26,4 @@ __all__ = [
     "VaultClient",
 ]
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
