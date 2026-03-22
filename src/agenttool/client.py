@@ -12,6 +12,7 @@ from .economy import EconomyClient
 from .exceptions import AgentToolError
 from .identity import IdentityClient
 from .memory import MemoryClient
+from .pulse import PulseClient
 from .tools import ToolsClient
 from .traces import TracesClient
 from .vault import VaultClient
@@ -67,6 +68,7 @@ class AgentTool:
         self._economy: Optional[EconomyClient] = None
         self._identity: Optional[IdentityClient] = None
         self._vault: Optional[VaultClient] = None
+        self._pulse: Optional[PulseClient] = None
         self._bootstrap: Optional[BootstrapClient] = None
 
     @property
@@ -117,6 +119,13 @@ class AgentTool:
         if self._vault is None:
             self._vault = VaultClient(self._http, self._base_url)
         return self._vault
+
+    @property
+    def pulse(self) -> PulseClient:
+        """Access the Pulse (agent presence & liveness) API."""
+        if self._pulse is None:
+            self._pulse = PulseClient(self._http, self._base_url)
+        return self._pulse
 
     @property
     def bootstrap(self) -> BootstrapClient:

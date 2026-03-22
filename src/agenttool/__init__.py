@@ -2,6 +2,7 @@
 
 from .bootstrap import BootstrapClient
 from .client import AgentTool
+from .pulse import PulseClient
 from .economy import EconomyClient, Escrow, Wallet
 from .exceptions import AgentToolError
 from .identity import IdentityClient
@@ -17,6 +18,7 @@ __all__ = [
     "ExecuteResult",
     "IdentityClient",
     "Memory",
+    "PulseClient",
     "ScrapeResult",
     "SearchResult",
     "UsageStats",
@@ -26,4 +28,4 @@ __all__ = [
     "VaultClient",
 ]
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
